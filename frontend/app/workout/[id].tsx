@@ -67,6 +67,7 @@ import {
   recallActiveWorkout,
   rememberActiveWorkout,
 } from '../../src/lib/activeWorkout';
+import { createAlertSlot } from '../../src/lib/alertSlot';
 import { saveRest, loadRest, clearRest } from '../../src/lib/restSession';
 import { alertWhenActive, whenActive } from '../../src/lib/whenActive';
 import {
@@ -312,7 +313,7 @@ export default function ActiveWorkout() {
   // that also needs notification permission, which the wrist's own haptic does
   // not — declining the prompt should not silence the Watch.
   const [restAlertsSetting, setRestAlertsSetting] = useState(false);
-  const restAlertId = useRef<string | null>(null);
+  const [restAlert] = useState(() => createAlertSlot(cancelRestAlert));
   const [openSetId, setOpenSetId] = useState<string | null>(null);
 
   // Live heart rate from a recording Apple Watch, via HealthKit. Null until a
@@ -898,19 +899,17 @@ export default function ActiveWorkout() {
     })();
     return () => {
       cancelled = true;
-      void cancelRestAlert(restAlertId.current);
+      restAlert.clear();
     };
   }, []);
 
   /** (Re)schedule the end-of-rest alert, replacing any pending one. */
   const armRestAlert = (seconds: number, exerciseName: string | null) => {
-    const pending = restAlertId.current;
-    restAlertId.current = null;
-    void cancelRestAlert(pending);
-    if (!shouldSchedule(alertsEnabled, seconds)) return;
-    void scheduleRestAlert(seconds, exerciseName).then((id) => {
-      restAlertId.current = id;
-    });
+    if (!shouldSchedule(alertsEnabled, seconds)) {
+      restAlert.clear();
+      return;
+    }
+    void restAlert.set(() => scheduleRestAlert(seconds, exerciseName));
   };
 
   /**
@@ -984,9 +983,7 @@ export default function ActiveWorkout() {
     setEffortPrompt(null);
     restEndsRef.current = null;
     if (workoutId) clearRest(workoutId); // skipped — nothing to restore
-    const pending = restAlertId.current;
-    restAlertId.current = null;
-    void cancelRestAlert(pending);
+    restAlert.clear();
   };
 
   const toggleDone = (exId: string, setId: string) => {
