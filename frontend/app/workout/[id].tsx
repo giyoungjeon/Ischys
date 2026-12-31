@@ -246,7 +246,7 @@ export default function ActiveWorkout() {
   const [persist, setPersist] = useState(!isDemo);
   const [name, setName] = useState(isDemo ? 'Upper' : '');
   const [status, setStatus] = useState<string>('active');
-  const [elapsed, setElapsed] = useState(START_ELAPSED);
+  const [elapsed, setElapsed] = useState(isDemo ? START_ELAPSED : 0);
   /** Epoch ms the workout began. The elapsed clock is derived from this. */
   const [startedAt, setStartedAt] = useState<number | null>(
     isDemo ? Date.now() - START_ELAPSED * 1000 : null,
@@ -401,8 +401,9 @@ export default function ActiveWorkout() {
       setWorkoutId(w.id);
       setName(w.name);
       setStatus(w.status);
-      setStartedAt(parseServerDate(w.started_at));
-      setElapsed(w.duration_seconds);
+      const began = parseServerDate(w.started_at);
+      setStartedAt(began);
+      setElapsed(elapsedSeconds(began, Date.now()));
       // Stored kilograms -> strings in the unit preferred right now, and
       // `entryUnit` moved with them in the same update.
       const loadedIn = unitRef.current;
