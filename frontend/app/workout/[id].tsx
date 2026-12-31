@@ -148,6 +148,7 @@ import { EffortSection, RestBar } from '../../src/components/workout/RestBar';
 import { DraggableSheet } from '../../src/components/DraggableSheet';
 import { PressableScale } from '../../src/components/PressableScale';
 import { RestPickerSheet } from '../../src/components/workout/RestPickerSheet';
+import { keepTyped } from '../../src/components/workout/keepTyped';
 import { carryFor, completionPatch, resolveSet } from '../../src/components/workout/setCarry';
 import {
   cancelRestAlert,
@@ -242,6 +243,8 @@ export default function ActiveWorkout() {
   const unitRef = useRef(unit);
   unitRef.current = unit;
   const [entryUnit, setEntryUnit] = useState<Unit>('kg');
+  const entryUnitRef = useRef(entryUnit);
+  entryUnitRef.current = entryUnit;
   const [workoutId, setWorkoutId] = useState<string | null>(isDemo ? null : routeId);
   const [persist, setPersist] = useState(!isDemo);
   const [name, setName] = useState(isDemo ? 'Upper' : '');
@@ -452,7 +455,10 @@ export default function ActiveWorkout() {
       setStatus(w.status);
       setStartedAt(parseServerDate(w.started_at));
       const loadedIn = unitRef.current;
-      setExercises(w.exercises.map((we, i) => mapExercise(we, prev[i], prevNotes[i], loadedIn)));
+      const stored = w.exercises.map((we, i) => mapExercise(we, prev[i], prevNotes[i], loadedIn));
+      // A weight being typed keeps its text, unless the unit it is in changed.
+      const sameUnit = loadedIn === entryUnitRef.current;
+      setExercises((shown) => (sameUnit ? keepTyped(stored, shown, loadedIn) : stored));
       setEntryUnit(loadedIn);
     } catch {
       // best-effort refresh — swallow errors so we don't clobber local state
