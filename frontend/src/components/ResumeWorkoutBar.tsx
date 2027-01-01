@@ -22,6 +22,7 @@ import { useThemed } from '../theme/ThemeProvider';
  * The HTML pins this at `bottom: 104px` above a tab bar at `bottom: 22px` — a
  * 10dp gap. But TabBar lifts itself by the safe-area inset, so a fixed 104 tucks
  * under the tab bar on any device with a home indicator. Track it instead.
+ * Inside an iOS tab the safe area already ends at the system's tab bar.
  */
 const TAB_BAR_HEIGHT = 72;
 const GAP_ABOVE_TAB_BAR = 10;
@@ -41,7 +42,8 @@ export function ResumeWorkoutBar({ name, startedAt, onPress }: Props) {
   const [seconds, setSeconds] = useState(() => elapsedSeconds(startedAt));
   const insets = useSafeAreaInsets();
   // Mirrors TabBar's own `Math.max(insets.bottom, 12) + 10`.
-  const bottom = Math.max(insets.bottom, 12) + 10 + TAB_BAR_HEIGHT + GAP_ABOVE_TAB_BAR;
+  const tabBarTop = Platform.OS === 'ios' ? insets.bottom : Math.max(insets.bottom, 12) + 10 + TAB_BAR_HEIGHT;
+  const bottom = tabBarTop + GAP_ABOVE_TAB_BAR;
 
   useEffect(() => {
     setSeconds(elapsedSeconds(startedAt));

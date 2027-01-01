@@ -24,6 +24,7 @@ import { latestMeasurements, type MeasurementRow } from '../../src/data/measurem
 import { formatMeasurement, type MetricId } from '../../src/domain/measurements';
 import { recordDisplay } from '../../src/domain/records';
 import { healthCopy } from '../../src/lib/healthSyncPlatform';
+import { useTabContent } from '../../src/lib/tabContent';
 import { useWeightUnit } from '../../src/lib/weightUnit';
 import { color, font, themed, withAlpha } from '../../src/theme/tokens';
 import { localizeNumber } from '../../src/domain/units';
@@ -45,6 +46,7 @@ export default function Profile() {
   // Measure it so the scroll content clears it on every device, rather than
   // trusting a hardcoded padding that only happened to fit one inset.
   const [headerH, setHeaderH] = useState(0);
+  const content = useTabContent(headerH);
   const unit = useWeightUnit();
   // With 2+ profiles the header names whose profile this is and opens the
   // switcher (P3). With one, everything here is as it was.
@@ -158,10 +160,11 @@ export default function Profile() {
   ];
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} collapsable={false}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, headerH ? { paddingTop: headerH } : null]}
+        contentInsetAdjustmentBehavior={content.insetAdjustment}
+        contentContainerStyle={[styles.content, content.padding]}
       >
         {loading && <Text style={styles.loading}>{t('common.loading')}</Text>}
 

@@ -21,6 +21,7 @@ import { StreakPill } from '../../src/components/StreakPill';
 import { WeekBars } from '../../src/components/WeekBars';
 import { WorkoutCard } from '../../src/components/WorkoutCard';
 import { fmtDuration, fmtHeaderDate, fmtVolumeShort } from '../../src/lib/format';
+import { useTabContent } from '../../src/lib/tabContent';
 import { onWatchFinished } from '../../src/lib/watchFinish';
 import { useWeightUnit } from '../../src/lib/weightUnit';
 import { color, font, themed } from '../../src/theme/tokens';
@@ -37,6 +38,7 @@ export default function Home() {
   // Measure it so the scroll content clears it on every device, rather than
   // trusting a hardcoded padding that only happened to fit one inset.
   const [headerH, setHeaderH] = useState(0);
+  const content = useTabContent(headerH);
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<RoutineListItem | null>(null);
@@ -141,10 +143,11 @@ export default function Home() {
   };
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} collapsable={false}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, headerH ? { paddingTop: headerH } : null]}
+        contentInsetAdjustmentBehavior={content.insetAdjustment}
+        contentContainerStyle={[styles.content, content.padding]}
       >
         {error && <Text style={styles.error}>{error}</Text>}
         {!data && !error && <Text style={styles.loading}>{t('common.loading')}</Text>}

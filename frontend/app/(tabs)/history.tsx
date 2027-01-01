@@ -26,6 +26,7 @@ import {
   HISTORY_PAGE_SIZE,
   refreshLimit,
 } from '../../src/lib/historyPaging';
+import { useTabContent } from '../../src/lib/tabContent';
 import { accentA, color, font, themed } from '../../src/theme/tokens';
 import { useThemed } from '../../src/theme/ThemeProvider';
 import { upperDisplay } from '../../src/i18n/upper';
@@ -93,6 +94,7 @@ export default function History() {
   // Measure it so the scroll content clears it on every device, rather than
   // trusting a hardcoded padding that only happened to fit one inset.
   const [headerH, setHeaderH] = useState(0);
+  const content = useTabContent(headerH);
   const [workouts, setWorkouts] = useState<WorkoutListItem[] | null>(null);
   // Every completed workout, not just the ones read so far: the header's count.
   const [total, setTotal] = useState(0);
@@ -205,7 +207,7 @@ export default function History() {
   const heatColumns = useMemo(() => (activity ? buildHeatColumns(activity.days) : []), [activity]);
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} collapsable={false}>
       {/* A virtualised list: only the cards near the screen are mounted, so a
           history of thousands scrolls like one of ten. The heatmap rides at
           the top as its header and the groups are its sections. */}
@@ -214,7 +216,8 @@ export default function History() {
         keyExtractor={(w) => w.id}
         showsVerticalScrollIndicator={false}
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={[styles.content, headerH ? { paddingTop: headerH } : null]}
+        contentInsetAdjustmentBehavior={content.insetAdjustment}
+        contentContainerStyle={[styles.content, content.padding]}
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={1.5}
         initialNumToRender={8}

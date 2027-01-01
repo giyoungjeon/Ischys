@@ -1,9 +1,7 @@
-import { Tabs } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 
-import { t } from '../../src/i18n';
-import { TabBar } from '../../src/components/TabBar';
+import { AppTabs } from '../../src/components/AppTabs';
 import { useActiveProfile } from '../../src/lib/activeProfile';
 import { color } from '../../src/theme/tokens';
 import { useThemed } from '../../src/theme/ThemeProvider';
@@ -12,11 +10,13 @@ import { useThemed } from '../../src/theme/ThemeProvider';
 const SWITCH_FADE_MS = 180;
 
 /**
- * Fades the tabs in after a profile switch; instant with Reduce Motion on.
- * Runs before paint, so the remounted screens never show at full opacity first.
+ * How opaque the cover over the tabs is. It lifts after a profile switch; with
+ * Reduce Motion on there is none. Runs before paint, so the remounted screens
+ * never show uncovered first. A cover and not the tabs' own opacity: the
+ * system's glass tab bar loses its glass for good when made under a clear view.
  */
 function useSwitchFade(epoch: number): Animated.Value {
-  const opacity = useRef(new Animated.Value(1)).current;
+  const cover = useRef(new Animated.Value(0)).current;
   const reduceMotion = useRef(false);
   const shown = useRef(epoch);
 
@@ -38,22 +38,22 @@ function useSwitchFade(epoch: number): Animated.Value {
     if (shown.current === epoch) return;
     shown.current = epoch;
     if (reduceMotion.current) {
-      // Full opacity, even if a fade from the switch before was cut short.
-      opacity.setValue(1);
+      // None, even if a fade from the switch before was cut short.
+      cover.setValue(0);
       return;
     }
-    opacity.setValue(0);
-    const fade = Animated.timing(opacity, {
-      toValue: 1,
+    cover.setValue(1);
+    const fade = Animated.timing(cover, {
+      toValue: 0,
       duration: SWITCH_FADE_MS,
       easing: Easing.out(Easing.ease),
       useNativeDriver: true,
     });
     fade.start();
     return () => fade.stop();
-  }, [epoch, opacity]);
+  }, [epoch, cover]);
 
-  return opacity;
+  return cover;
 }
 
 /**
@@ -65,21 +65,11 @@ function useSwitchFade(epoch: number): Animated.Value {
 export default function TabsLayout() {
   useThemed();
   const { epoch } = useActiveProfile();
-  const opacity = useSwitchFade(epoch);
+  const cover = useSwitchFade(epoch);
   return (
-    <Animated.View style={{ flex: 1, opacity, backgroundColor: color.bg }}>
-      <Tabs
-        key={epoch}
-        tabBar={(props) => <TabBar {...props} />}
-        screenOptions={{
-          headerShown: false,
-          sceneStyle: { backgroundColor: color.bg },
-        }}
-      >
-        <Tabs.Screen name="index" options={{ title: t('tabs.home') }} />
-        <Tabs.Screen name="history" options={{ title: t('tabs.history') }} />
-        <Tabs.Screen name="profile" options={{ title: t('tabs.profile') }} />
-      </Tabs>
-    </Animated.View>
+    <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <AppTabs key={epoch} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: cover, backgroundColor: color.bg }]} />
+    </View>
   );
 }
