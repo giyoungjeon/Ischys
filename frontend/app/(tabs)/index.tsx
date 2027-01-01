@@ -5,8 +5,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { deleteRoutine, duplicateRoutine, updateRoutine } from '../../src/api/routines';
-import type { Dashboard, RoutineListItem, WorkoutListItem } from '../../src/api/types';
-import { getDashboard, listWorkouts } from '../../src/api/workouts';
+import type { Dashboard, RoutineListItem } from '../../src/api/types';
+import { getDashboard } from '../../src/api/workouts';
+import { refreshActiveWorkout, useActiveWorkoutBar } from '../../src/lib/activeWorkoutBar';
 import { beginWorkout } from '../../src/lib/startWorkoutFlow';
 import { pushWatchState } from '../../src/lib/healthSync';
 import { DumbbellIcon, PlusIcon, SearchIcon } from '../../src/components/icons';
@@ -39,7 +40,7 @@ export default function Home() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<RoutineListItem | null>(null);
-  const [active, setActive] = useState<WorkoutListItem | null>(null);
+  const active = useActiveWorkoutBar();
 
   const refreshDashboard = useCallback(() => {
     return getDashboard()
@@ -47,20 +48,13 @@ export default function Home() {
       .catch((e) => setError(String(e)));
   }, []);
 
-  // A failure here must not blank the dashboard — swallow it like refreshDashboard.
-  const refreshActive = useCallback(() => {
-    return listWorkouts({ status: 'active', limit: 1 })
-      .then((ws) => setActive(ws[0] ?? null))
-      .catch(() => {});
-  }, []);
-
   // Refetch on focus, not just on mount: a routine saved in the builder, or a
   // workout finished elsewhere, must be visible when we come back to Home.
   useFocusEffect(
     useCallback(() => {
       void refreshDashboard();
-      void refreshActive();
-    }, [refreshDashboard, refreshActive]),
+      void refreshActiveWorkout();
+    }, [refreshDashboard]),
   );
 
   // Finishing on the Watch moves no navigation, so focus never fires and the
@@ -69,9 +63,9 @@ export default function Home() {
     () =>
       onWatchFinished(() => {
         void refreshDashboard();
-        void refreshActive();
+        void refreshActiveWorkout();
       }),
-    [refreshDashboard, refreshActive],
+    [refreshDashboard],
   );
 
   const startEmpty = async () => {
