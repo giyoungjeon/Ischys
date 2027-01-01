@@ -1,6 +1,9 @@
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+/** iOS 26 and up: the running workout rides in the tab bar's own accessory, on every tab. Elsewhere Home floats its bar. */
+export const SYSTEM_ACCESSORY = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
+
 /** Before the header has been measured. */
 const HEADER_GUESS = 108;
 /** Under the last item on iOS, on top of what the system adds for the tab bar. */

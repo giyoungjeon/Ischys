@@ -21,7 +21,7 @@ import { StreakPill } from '../../src/components/StreakPill';
 import { WeekBars } from '../../src/components/WeekBars';
 import { WorkoutCard } from '../../src/components/WorkoutCard';
 import { fmtDuration, fmtHeaderDate, fmtVolumeShort } from '../../src/lib/format';
-import { useTabContent } from '../../src/lib/tabContent';
+import { SYSTEM_ACCESSORY, useTabContent } from '../../src/lib/tabContent';
 import { onWatchFinished } from '../../src/lib/watchFinish';
 import { useWeightUnit } from '../../src/lib/weightUnit';
 import { color, font, themed } from '../../src/theme/tokens';
@@ -164,7 +164,7 @@ export default function Home() {
 
       </ScrollView>
 
-      {active && !isFirstRun && (
+      {!SYSTEM_ACCESSORY && active && !isFirstRun && (
         <ResumeWorkoutBar
           name={active.name}
           startedAt={active.started_at}

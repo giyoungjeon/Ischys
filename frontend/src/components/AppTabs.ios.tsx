@@ -4,14 +4,18 @@
  * when the open tab is tapped are all the system's; the icons, the lettering
  * and the colours on it are ours.
  */
+import { router, useFocusEffect } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { useCallback } from 'react';
 
 import { firstName } from '../domain/profiles';
 import { t } from '../i18n';
 import { profileNameLabel } from '../i18n/defaultLabels';
 import { PROFILES_ENABLED, useActiveProfile } from '../lib/activeProfile';
+import { refreshActiveWorkout, useActiveWorkoutBar } from '../lib/activeWorkoutBar';
 import { color, font } from '../theme/tokens';
 import { useThemed } from '../theme/ThemeProvider';
+import { ResumeAccessory } from './ResumeWorkoutBar';
 
 /**
  * The icons of icons.tsx as images, which is all a system tab takes. Each is
@@ -25,12 +29,35 @@ const ICONS = {
 };
 const LABEL = { fontFamily: font.titleSemi, fontSize: 10 };
 
+function Accessory() {
+  const workout = useActiveWorkoutBar();
+  const inline = NativeTabs.BottomAccessory.usePlacement() === 'inline';
+  if (!workout) return null;
+  return (
+    <ResumeAccessory
+      name={workout.name}
+      startedAt={workout.started_at}
+      onPress={() => router.push(`/workout/${workout.id}`)}
+      inline={inline}
+    />
+  );
+}
+
 export function AppTabs() {
   useThemed();
+  const running = useActiveWorkoutBar() !== null;
   const { profile, count } = useActiveProfile();
   // With 2+ profiles the Profile tab says whose data this is (P5).
   const name = profileNameLabel(profile.name);
   const who = PROFILES_ENABLED && count > 1 ? firstName(name) || name : null;
+
+  // The accessory is on every tab, so the running workout is read on coming
+  // back to any of them, not only to Home.
+  useFocusEffect(
+    useCallback(() => {
+      void refreshActiveWorkout();
+    }, []),
+  );
 
   return (
     <NativeTabs
@@ -57,6 +84,11 @@ export function AppTabs() {
         <NativeTabs.Trigger.Icon src={ICONS.profile} renderingMode="template" />
         <NativeTabs.Trigger.Label>{who ?? t('tabs.profile')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      {running && (
+        <NativeTabs.BottomAccessory>
+          <Accessory />
+        </NativeTabs.BottomAccessory>
+      )}
     </NativeTabs>
   );
 }

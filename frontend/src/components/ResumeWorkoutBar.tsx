@@ -1,7 +1,8 @@
 /**
  * Resume-workout bar — the floating "Workout in progress" pill from the Ischys
  * design (Home.dc.html, RESUME WORKOUT BAR). A blurred, accent-tinted glass bar
- * pinned above the tab bar; its clock ticks every second while mounted.
+ * pinned above the tab bar; its clock ticks every second while mounted. From
+ * iOS 26 the system's tab bar has a place for it: `ResumeAccessory`.
  */
 import { t } from '../i18n';
 import { workoutLabel } from '../i18n/defaultLabels';
@@ -13,7 +14,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { accentA, color, font, themed } from '../theme/tokens';
+import { accentA, color, font, themed, withAlpha } from '../theme/tokens';
 import { textScale } from '../theme/textScale';
 import { fmtClock } from './workout/types';
 import { useThemed } from '../theme/ThemeProvider';
@@ -37,19 +38,78 @@ type Props = {
 /** Whole seconds elapsed since `startedAt`, clamped at >= 0. */
 const elapsedSeconds = (startedAt: string): number => secondsSince(startedAt);
 
-export function ResumeWorkoutBar({ name, startedAt, onPress }: Props) {
-  const scheme = useThemed();
+/** "Push Day · 12:34", counting on its own. */
+function useSubtitle(name: string, startedAt: string): string {
   const [seconds, setSeconds] = useState(() => elapsedSeconds(startedAt));
-  const insets = useSafeAreaInsets();
-  // Mirrors TabBar's own `Math.max(insets.bottom, 12) + 10`.
-  const tabBarTop = Platform.OS === 'ios' ? insets.bottom : Math.max(insets.bottom, 12) + 10 + TAB_BAR_HEIGHT;
-  const bottom = tabBarTop + GAP_ABOVE_TAB_BAR;
-
   useEffect(() => {
     setSeconds(elapsedSeconds(startedAt));
     const id = setInterval(() => setSeconds(elapsedSeconds(startedAt)), 1000);
     return () => clearInterval(id);
   }, [startedAt]);
+  return `${workoutLabel(name)} · ${fmtClock(seconds)}`;
+}
+
+/** The accent "Resume" button; the whole bar is what takes the press. */
+function ResumePill({ round }: { round?: boolean }) {
+  useThemed();
+  return (
+    <View style={[styles.pill, round && styles.pillRound]}>
+      <Text maxFontSizeMultiplier={textScale.fixed} style={styles.pillLabel}>{t('resume.button')}</Text>
+      <Svg width={13} height={13} viewBox="0 0 24 24">
+        <Path
+          d="M9 6l6 6-6 6"
+          fill="none"
+          stroke={color.accentFg}
+          strokeWidth={2.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </View>
+  );
+}
+
+/**
+ * The same in the system tab bar's accessory, which brings its own glass, shape
+ * and place. `inline`: the narrow one between the tabs of a shrunk bar.
+ */
+export function ResumeAccessory({ name, startedAt, onPress, inline }: Props & { inline: boolean }) {
+  useThemed();
+  const subtitle = useSubtitle(name, startedAt);
+  return (
+    <Pressable
+      onPress={onPress}
+      style={styles.accessory}
+      accessibilityRole="button"
+      accessibilityLabel={`${t('resume.title')}. ${subtitle}. ${t('resume.button')}`}
+    >
+      <View pointerEvents="none" style={styles.accessoryScrim} />
+      <View pointerEvents="none" style={styles.accessoryTint} />
+      <View style={styles.halo}>
+        <View style={styles.dot} />
+      </View>
+      <View style={styles.middle}>
+        {!inline && <Text maxFontSizeMultiplier={textScale.fixed} numberOfLines={1} style={styles.title}>{t('resume.title')}</Text>}
+        <Text
+          maxFontSizeMultiplier={textScale.fixed}
+          numberOfLines={1}
+          style={[styles.subtitle, styles.accessorySubtitle, inline && styles.subtitleInline]}
+        >
+          {subtitle}
+        </Text>
+      </View>
+      {!inline && <ResumePill round />}
+    </Pressable>
+  );
+}
+
+export function ResumeWorkoutBar({ name, startedAt, onPress }: Props) {
+  const scheme = useThemed();
+  const subtitle = useSubtitle(name, startedAt);
+  const insets = useSafeAreaInsets();
+  // Mirrors TabBar's own `Math.max(insets.bottom, 12) + 10`.
+  const tabBarTop = Platform.OS === 'ios' ? insets.bottom : Math.max(insets.bottom, 12) + 10 + TAB_BAR_HEIGHT;
+  const bottom = tabBarTop + GAP_ABOVE_TAB_BAR;
 
   return (
     <View style={[styles.shadow, { bottom }]} pointerEvents="box-none">
@@ -63,22 +123,10 @@ export function ResumeWorkoutBar({ name, startedAt, onPress }: Props) {
             <View style={styles.middle}>
               <Text maxFontSizeMultiplier={textScale.display} style={styles.title}>{t('resume.title')}</Text>
               <Text maxFontSizeMultiplier={textScale.display} style={styles.subtitle} numberOfLines={1} ellipsizeMode="tail">
-                {workoutLabel(name)} · {fmtClock(seconds)}
+                {subtitle}
               </Text>
             </View>
-            <View style={styles.pill}>
-              <Text maxFontSizeMultiplier={textScale.fixed} style={styles.pillLabel}>{t('resume.button')}</Text>
-              <Svg width={13} height={13} viewBox="0 0 24 24">
-                <Path
-                  d="M9 6l6 6-6 6"
-                  fill="none"
-                  stroke={color.accentFg}
-                  strokeWidth={2.6}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
-            </View>
+            <ResumePill />
           </View>
         </BlurView>
       </Pressable>
@@ -159,5 +207,14 @@ const styles = themed(() =>
       fontSize: 13,
       color: color.accentFg,
     },
+    pillRound: { height: 32, borderRadius: 16 },
+    accessory: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 8 },
+    // A start button passing behind lights the glass up in the accent; without
+    // this, white text on it falls to 3:1 under the brighter accents.
+    accessoryScrim: { ...StyleSheet.absoluteFill, backgroundColor: withAlpha(color.bg, 0.5) },
+    accessoryTint: { ...StyleSheet.absoluteFill, backgroundColor: accentA(0.18) },
+    // Full-strength for the same reason: grey cannot be read on a lit glass.
+    accessorySubtitle: { color: color.text1 },
+    subtitleInline: { marginTop: 0 },
   }),
 );
