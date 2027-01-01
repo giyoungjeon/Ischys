@@ -6,8 +6,8 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { useCallback, useRef, useState } from 'react';
-import { PixelRatio, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Dimensions, type GestureResponderEvent, PixelRatio, StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { firstName } from '../domain/profiles';
@@ -15,6 +15,8 @@ import { t } from '../i18n';
 import { profileNameLabel } from '../i18n/defaultLabels';
 import { PROFILES_ENABLED, useActiveProfile } from '../lib/activeProfile';
 import { refreshActiveWorkout, useActiveWorkoutBar } from '../lib/activeWorkoutBar';
+import { haptics } from '../lib/haptics';
+import { openProfileSwitcher } from '../lib/profileSwitcherStore';
 import { color, font } from '../theme/tokens';
 import { useThemed } from '../theme/ThemeProvider';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -31,6 +33,8 @@ const ICONS = {
   history: require('../../assets/tabs/history.png'),
   profile: require('../../assets/tabs/profile.png'),
 };
+const HOLD_MS = 500;
+const HOLD_SLOP = 10;
 const LABEL = { fontFamily: font.titleSemi, fontSize: 10 };
 
 function Accessory() {
@@ -47,8 +51,42 @@ function Accessory() {
   );
 }
 
+/**
+ * Holding the Profile tab opens the profile switcher, as on the floating bar. A
+ * system tab has no long press of its own, but a touch on the bar reaches JS as
+ * one on the tabs' host view itself, where a touch on a screen has a view of
+ * that screen as its target. The tap that ends it still selects the tab.
+ */
+function useHoldProfileTab(): object {
+  const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const from = useRef({ x: 0, y: 0 });
+  const cancel = () => clearTimeout(hold.current);
+  useEffect(() => cancel, []);
+  if (!PROFILES_ENABLED) return {};
+  return {
+    onTouchStart: (e: GestureResponderEvent) => {
+      cancel();
+      const { pageX: x, pageY: y, touches } = e.nativeEvent;
+      const onProfileTab = e.target === e.currentTarget && x > (Dimensions.get('window').width * 2) / 3;
+      if (!onProfileTab || touches.length > 1) return;
+      from.current = { x, y };
+      hold.current = setTimeout(() => {
+        haptics.light();
+        openProfileSwitcher();
+      }, HOLD_MS);
+    },
+    // Dragging along the bar moves the selection; that is not a hold.
+    onTouchMove: ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
+      if (Math.hypot(pageX - from.current.x, pageY - from.current.y) > HOLD_SLOP) cancel();
+    },
+    onTouchEnd: cancel,
+    onTouchCancel: cancel,
+  };
+}
+
 export function AppTabs() {
   useThemed();
+  const holdProfileTab = useHoldProfileTab();
   const running = useActiveWorkoutBar() !== null;
   const { profile, count } = useActiveProfile();
   // With 2+ profiles the Profile tab says whose data this is (P5).
@@ -89,7 +127,7 @@ export function AppTabs() {
         minimizeBehavior="onScrollDown"
         // A tab tapped before JS has heard of the one before it stays: the
         // late answer about the earlier tap would take the bar back to it.
-        unstable_nativeProps={{ rejectStaleNavStateUpdates: true }}
+        unstable_nativeProps={{ rejectStaleNavStateUpdates: true, ...holdProfileTab }}
       >
         <NativeTabs.Trigger name="index">
           <NativeTabs.Trigger.Icon src={ICONS.home} renderingMode="template" />
